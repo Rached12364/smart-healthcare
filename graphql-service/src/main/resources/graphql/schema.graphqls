@@ -1,0 +1,88 @@
+# Service 3 : Tableau de bord medical & consolidation de sante (SDL)
+
+type Query {
+  "Fiche patient consolidee en une seule requete (profil, constantes, alertes, traitement)"
+  patientById(id: ID!): Patient
+  "Filtrage dynamique par service hospitalier, pathologie ou niveau de risque (FAIBLE|MODERE|ELEVE|CRITIQUE)"
+  patients(service: String, pathologie: String, risque: String): [Patient!]!
+  alertesRecentes(limit: Int = 10): [Alerte!]!
+  fichesIntervention: [FicheIntervention!]!
+  ficheInterventionById(id: ID!): FicheIntervention
+}
+
+type Mutation {
+  ajouterAlerte(input: AlerteInput!): Alerte!
+  creerFicheIntervention(input: FicheInterventionInput!): FicheIntervention!
+}
+
+type Patient {
+  id: ID!
+  nom: String!
+  prenom: String!
+  age: Int!
+  service: String!
+  pathologie: String!
+  risque: String!
+  "Dernieres constantes vitales (les plus recentes en premier)"
+  constantes(last: Int = 5): [Constante!]!
+  alertes: [Alerte!]!
+  traitement: [Medicament!]!
+}
+
+type Constante {
+  timestamp: String!
+  frequenceCardiaque: Float!
+  spo2: Float!
+  temperature: Float!
+}
+
+type Alerte {
+  id: ID!
+  patientId: ID!
+  type: String!
+  severite: String!
+  message: String!
+  timestamp: String!
+}
+
+type Medicament {
+  nom: String!
+  posologie: String!
+}
+
+type FicheIntervention {
+  id: ID!
+  patientId: ID!
+  patient: Patient
+  alerteId: String
+  type: String!
+  severite: String!
+  message: String
+  couvertureAssurance: String
+  tauxRemboursement: Int
+  actionPrise: String
+  rendezVousId: String
+  statut: String!
+  createdAt: String!
+}
+
+input AlerteInput {
+  id: ID!
+  patientId: ID!
+  type: String!
+  severite: String!
+  message: String!
+  timestamp: String
+}
+
+input FicheInterventionInput {
+  patientId: ID!
+  alerteId: String
+  type: String!
+  severite: String!
+  message: String
+  couvertureAssurance: String
+  tauxRemboursement: Int
+  actionPrise: String
+  rendezVousId: String
+}

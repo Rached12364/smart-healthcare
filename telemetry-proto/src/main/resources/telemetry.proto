@@ -1,0 +1,39 @@
+syntax = "proto3";
+
+package telemetry;
+
+option java_multiple_files = true;
+option java_package = "com.msd.healthcare.telemetry.grpc";
+option java_outer_classname = "TelemetryProto";
+
+// Service 4 : Telemetrie medicale & alertes urgence temps reel
+service TelemetryService {
+  // Capteur IoT -> centrale : flux continu de constantes, alertes renvoyees en retour (bidirectionnel)
+  rpc StreamVitals (stream VitalSign) returns (stream Alert);
+
+  // Centrale -> abonnes (orchestrateur) : flux d'alertes critiques (server streaming)
+  rpc SubscribeAlerts (SubscribeRequest) returns (stream Alert);
+}
+
+message VitalSign {
+  string patient_id    = 1;
+  double heart_rate    = 2;  // bpm
+  double spo2          = 3;  // %
+  double temperature   = 4;  // degres C
+  bool   fall_detected = 5;
+  string timestamp     = 6;  // ISO-8601
+}
+
+message Alert {
+  string alert_id   = 1;
+  string patient_id = 2;
+  string type       = 3;  // CRISE_CARDIAQUE | DETRESSE_RESPIRATOIRE | CHUTE | FIEVRE_ELEVEE
+  string severity   = 4;  // CRITIQUE
+  string message    = 5;
+  double value      = 6;
+  string timestamp  = 7;
+}
+
+message SubscribeRequest {
+  string subscriber = 1;
+}

@@ -1,0 +1,221 @@
+﻿<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Smart Healthcare - Client web</title>
+<style>
+:root{--bg:#f4f6f9;--ink:#1c2733;--mut:#6b7a8c;--pri:#0b6fb8;--ok:#1a8a4a;--ko:#c0392b;--warn:#d68910}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.5 system-ui,Segoe UI,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:var(--pri);color:#fff;padding:14px 24px;display:flex;justify-content:space-between;align-items:center}
+header h1{margin:0;font-size:18px}
+nav{display:flex;gap:4px;padding:10px 24px 0;background:#fff;border-bottom:1px solid #dde3ea;flex-wrap:wrap}
+nav button{border:0;background:none;padding:10px 16px;cursor:pointer;font-weight:600;color:var(--mut);border-bottom:3px solid transparent}
+nav button.on{color:var(--pri);border-color:var(--pri)}
+main{padding:20px 24px;max-width:1100px;margin:auto}
+section{display:none}section.on{display:block}
+.card{background:#fff;border-radius:8px;padding:16px;margin-bottom:16px;box-shadow:0 1px 3px #0001}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0}
+input,select{padding:6px 8px;border:1px solid #c9d2dc;border-radius:5px;font:inherit}
+button.a{background:var(--pri);color:#fff;border:0;border-radius:5px;padding:7px 12px;cursor:pointer;font:inherit}
+button.a.red{background:var(--ko)}
+pre{background:#101820;color:#d7e3ee;padding:12px;border-radius:6px;overflow:auto;max-height:340px;white-space:pre-wrap;margin:8px 0 0}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid #e6ebf0}
+.tag{padding:2px 8px;border-radius:10px;color:#fff;font-size:12px}
+.r-FAIBLE{background:var(--ok)}.r-MODERE{background:var(--warn)}.r-ELEVE{background:#e67e22}.r-CRITIQUE{background:var(--ko)}
+.step{display:flex;gap:8px;margin:3px 0}.badge{background:#e8eef5;border-radius:4px;padding:0 6px;font-size:12px;min-width:62px;text-align:center}
+.OK{color:var(--ok)}.ECHEC{color:var(--ko)}
+h2{margin:0 0 8px;font-size:15px}small{color:var(--mut)}
+</style>
+</head>
+<body>
+<header><h1>Smart Healthcare - Hopital connecte</h1><small id="gw" style="color:#cfe6f7"></small></header>
+<nav>
+  <button class="on" data-tab="patient">Patient (REST)</button>
+  <button data-tab="medecin">Medecin (GraphQL)</button>
+  <button data-tab="assurance">Assurance (SOAP)</button>
+  <button data-tab="alertes">Alertes temps reel (gRPC + orchestration)</button>
+</nav>
+<main>
+
+<section id="patient" class="on">
+  <div class="card">
+    <h2>Mon profil</h2>
+    <div class="row">
+      <label>Patient <input id="pid" value="P001" size="6"></label>
+      <button class="a" id="bProfil">Voir profil</button>
+      <button class="a" id="bOrd">Mes ordonnances</button>
+      <button class="a" id="bRdv">Mes rendez-vous</button>
+    </div>
+    <div class="row">
+      <input id="tel" placeholder="nouveau telephone"><input id="mail" placeholder="nouvel email">
+      <button class="a" id="bMaj">Mettre a jour</button>
+    </div>
+  </div>
+  <div class="card">
+    <h2>Rendez-vous</h2>
+    <div class="row">
+      <select id="med"></select>
+      <input type="date" id="dte"><button class="a" id="bCren">Creneaux libres</button>
+    </div>
+    <div class="row">
+      <input type="datetime-local" id="dth"><input id="mot" placeholder="motif" value="Consultation">
+      <button class="a" id="bBook">Reserver</button>
+      <input id="rid" placeholder="id RDV" size="6"><button class="a red" id="bDel">Supprimer</button>
+    </div>
+  </div>
+  <pre id="outP">Resultat...</pre>
+</section>
+
+<section id="medecin">
+  <div class="card">
+    <h2>Filtrer les patients (un seul appel GraphQL)</h2>
+    <div class="row">
+      <input id="fs" placeholder="service (ex. Cardiologie)"><input id="fp" placeholder="pathologie">
+      <select id="fr"><option value="">risque : tous</option><option>FAIBLE</option><option>MODERE</option><option>ELEVE</option><option>CRITIQUE</option></select>
+      <button class="a" id="bPat">Rechercher</button>
+      <button class="a" id="bFiches">Fiches d'intervention</button>
+    </div>
+    <table><thead><tr><th>ID</th><th>Patient</th><th>Service</th><th>Pathologie</th><th>Risque</th><th>Derniere constante</th><th>Alertes</th><th>Traitement</th></tr></thead>
+    <tbody id="tbody"></tbody></table>
+    <pre id="outM" style="display:none"></pre>
+  </div>
+</section>
+
+<section id="assurance">
+  <div class="card">
+    <h2>Dossier patient &amp; assurance CNAM (SOAP)</h2>
+    <div class="row">
+      <label>Patient <input id="sp" value="P001" size="6"></label>
+      <label>Acte <input id="sa" value="CS" size="5"></label>
+      <label>Medecin <input id="sm" value="MED-KARRAY" size="12"></label>
+    </div>
+    <div class="row">
+      <button class="a" id="bDroits">verifierDroitsCNAM</button>
+      <button class="a" id="bFeuille">emettreFeuilleDeSoins</button>
+      <button class="a" id="bHisto">consulterHistorique</button>
+      <button class="a" id="bComp">comparerGaranties (acte vs Z)</button>
+    </div>
+    <small>Actes : C, CS, B, Z, K, URG, AMB. Patient P003 : droits suspendus.</small>
+    <pre id="outS">Reponse XML...</pre>
+  </div>
+</section>
+
+<section id="alertes">
+  <div class="card">
+    <h2>Interventions automatiques</h2>
+    <div class="row">
+      <small id="sse">connexion...</small>
+      <select id="sim"><option>P001</option><option>P002</option><option>P003</option><option>P004</option></select>
+      <button class="a red" id="bSim">Simuler une alerte critique</button>
+    </div>
+    <small>Le capteur IoT virtuel envoie aussi des alertes automatiquement (flux gRPC).</small>
+  </div>
+  <div id="feed"></div>
+</section>
+
+</main>
+<script>
+const API = location.hostname ? ('http://' + location.hostname + ':8888') : 'http://localhost:8888';
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const out = (sel, v) => { $(sel).textContent = typeof v === 'string' ? v : JSON.stringify(v, null, 2); };
+$('#gw').textContent = 'Gateway : ' + API;
+
+async function api(path, opts = {}) {
+  const r = await fetch(API + path, { headers: {'Content-Type': 'application/json'}, ...opts });
+  const t = await r.text();
+  if (!r.ok) throw new Error(r.status + ' ' + t);
+  return t ? JSON.parse(t) : null;
+}
+const guard = (sel, fn) => async () => { try { out(sel, await fn()); } catch (e) { out(sel, 'Erreur : ' + e.message); } };
+
+// ----- onglets -----
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('nav button,section').forEach(e => e.classList.remove('on'));
+  b.classList.add('on'); $('#' + b.dataset.tab).classList.add('on');
+});
+
+// ----- Patient (REST) -----
+const pid = () => $('#pid').value.trim();
+const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+$('#dte').value = tomorrow; $('#dth').value = tomorrow + 'T14:00';
+api('/api/creneaux/medecins').then(m => {
+  $('#med').innerHTML = Object.entries(m).map(([n, s]) => `<option value="${esc(n)}">${esc(n)} - ${esc(s)}</option>`).join('');
+}).catch(() => { $('#med').innerHTML = '<option>Dr. Karray</option>'; });
+
+$('#bProfil').onclick = guard('#outP', () => api('/api/patients/' + pid()));
+$('#bMaj').onclick = guard('#outP', () => api('/api/patients/' + pid(), {method: 'PUT',
+  body: JSON.stringify({telephone: $('#tel').value || null, email: $('#mail').value || null, adresse: null})}));
+$('#bRdv').onclick = guard('#outP', () => api('/api/rendezvous?patientId=' + pid()));
+$('#bOrd').onclick = guard('#outP', () => api('/api/ordonnances?patientId=' + pid()));
+$('#bCren').onclick = guard('#outP', () => api(`/api/creneaux?medecin=${encodeURIComponent($('#med').value)}&date=${$('#dte').value}`));
+$('#bBook').onclick = guard('#outP', () => api('/api/rendezvous', {method: 'POST', body: JSON.stringify({
+  patientId: pid(), medecin: $('#med').value, specialite: null, dateHeure: $('#dth').value, motif: $('#mot').value})}));
+$('#bDel').onclick = guard('#outP', async () => { await api('/api/rendezvous/' + $('#rid').value, {method: 'DELETE'}); return 'Rendez-vous supprime'; });
+
+// ----- Medecin (GraphQL) -----
+async function gql(query, variables) {
+  const r = await api('/graphql', {method: 'POST', body: JSON.stringify({query, variables})});
+  if (r.errors) throw new Error(JSON.stringify(r.errors));
+  return r.data;
+}
+const Q_PAT = `query($s:String,$p:String,$r:String){ patients(service:$s,pathologie:$p,risque:$r){
+  id nom prenom age service pathologie risque
+  constantes(last:1){ timestamp frequenceCardiaque spo2 temperature }
+  alertes{ type } traitement{ nom } } }`;
+$('#bPat').onclick = async () => {
+  $('#outM').style.display = 'none';
+  try {
+    const d = await gql(Q_PAT, {s: $('#fs').value || null, p: $('#fp').value || null, r: $('#fr').value || null});
+    $('#tbody').innerHTML = d.patients.map(p => { const c = p.constantes[0] || {};
+      return `<tr><td>${esc(p.id)}</td><td>${esc(p.prenom)} ${esc(p.nom)} (${p.age})</td><td>${esc(p.service)}</td>
+      <td>${esc(p.pathologie)}</td><td><span class="tag r-${esc(p.risque)}">${esc(p.risque)}</span></td>
+      <td>${esc(c.frequenceCardiaque)} bpm / ${esc(c.spo2)} %</td><td>${p.alertes.length}</td>
+      <td>${p.traitement.map(m => esc(m.nom)).join(', ')}</td></tr>`; }).join('');
+  } catch (e) { $('#tbody').innerHTML = `<tr><td colspan="8">Erreur : ${esc(e.message)}</td></tr>`; }
+};
+$('#bFiches').onclick = async () => {
+  $('#outM').style.display = 'block';
+  try { out('#outM', await gql(`{ fichesIntervention { id severite type statut couvertureAssurance tauxRemboursement actionPrise createdAt patient { nom prenom risque } } }`)); }
+  catch (e) { out('#outM', 'Erreur : ' + e.message); }
+};
+$('#bPat').click();
+
+// ----- Assurance (SOAP) -----
+function soap(op, params) {
+  const inner = Object.entries(params).map(([k, v]) => `<${k}>${esc(v)}</${k}>`).join('');
+  const env = `<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:d="http://msd.tn/healthcare/dossier"><soapenv:Body><d:${op}>${inner}</d:${op}></soapenv:Body></soapenv:Envelope>`;
+  return fetch(API + '/soap/dossier', {method: 'POST', headers: {'Content-Type': 'text/xml;charset=utf-8'}, body: env})
+    .then(r => r.text()).then(x => x.replace(/></g, '>\n<'));
+}
+const sp = () => $('#sp').value.trim(), sa = () => $('#sa').value.trim();
+$('#bDroits').onclick = guard('#outS', () => soap('verifierDroitsCNAM', {patientId: sp(), codeActe: sa()}));
+$('#bFeuille').onclick = guard('#outS', () => soap('emettreFeuilleDeSoins', {patientId: sp(), codeActe: sa(), medecinId: $('#sm').value}));
+$('#bHisto').onclick = guard('#outS', () => soap('consulterHistorique', {patientId: sp()}));
+$('#bComp').onclick = guard('#outS', () => soap('comparerGaranties', {patientId: sp(), codeActeA: sa(), codeActeB: 'Z'}));
+
+// ----- Alertes temps reel -----
+function card(i) {
+  const steps = i.steps.map(s => `<div class="step"><span class="badge">${esc(s.protocol)}</span>
+    <span class="${esc(s.status)}">${esc(s.status)}</span><span><b>${esc(s.step)}</b> - ${esc(s.detail)}</span></div>`).join('');
+  const d = document.createElement('div'); d.className = 'card';
+  d.innerHTML = `<h2>${esc(i.alert.type)} - patient ${esc(i.alert.patientId)}
+    <span class="tag r-${i.statutGlobal === 'TRAITEE' ? 'FAIBLE' : 'MODERE'}">${esc(i.statutGlobal)}</span></h2>
+    <small>${esc(i.alert.message)} | ${esc(i.createdAt)} | fiche ${esc(i.ficheId)}</small>${steps}`;
+  $('#feed').prepend(d);
+}
+api('/api/orchestrator/interventions').then(l => l.reverse().forEach(card)).catch(() => {});
+const es = new EventSource(API + '/api/orchestrator/stream');
+es.onopen = () => $('#sse').textContent = 'flux temps reel connecte';
+es.onerror = () => $('#sse').textContent = 'flux interrompu, reconnexion...';
+es.addEventListener('intervention', e => card(JSON.parse(e.data)));
+$('#bSim').onclick = async () => {
+  try { await api('/api/orchestrator/simulate-alert', {method: 'POST', body: JSON.stringify({patientId: $('#sim').value, type: 'CRISE_CARDIAQUE'})}); }
+  catch (e) { alert(e.message); }
+};
+</script>
+</body>
+</html>
+

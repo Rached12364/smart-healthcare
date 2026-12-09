@@ -1,0 +1,67 @@
+name: smart-healthcare
+
+x-eureka: &eureka
+  EUREKA_URL: http://discovery-service:8761/eureka
+
+services:
+  discovery-service:
+    build: { context: ., dockerfile: discovery-service/Dockerfile }
+    ports: ["8761:8761"]
+
+  soap-service:                       # Service 1 - SOAP
+    build: { context: ., dockerfile: soap-service/Dockerfile }
+    ports: ["8081:8081"]
+
+  rest-service:                       # Service 2 - REST
+    build: { context: ., dockerfile: rest-service/Dockerfile }
+    environment: *eureka
+    ports: ["8082:8082"]
+    depends_on: [discovery-service]
+    restart: on-failure
+
+  graphql-service:                    # Service 3 - GraphQL
+    build: { context: ., dockerfile: graphql-service/Dockerfile }
+    environment: *eureka
+    ports: ["8083:8083"]
+    depends_on: [discovery-service]
+    restart: on-failure
+
+  telemetry-service:                  # Service 4 - gRPC
+    build: { context: ., dockerfile: telemetry-service/Dockerfile }
+    ports: ["9090:9090"]
+
+  sensor-simulator:                   # capteur IoT virtuel (script)
+    build: { context: ., dockerfile: telemetry-service/Dockerfile }
+    entrypoint: ["java","-cp","/app/classes:/app/lib/*","com.msd.healthcare.telemetry.SensorSimulator"]
+    environment:
+      GRPC_HOST: telemetry-service
+      PERIOD_MS: "1000"
+      CRITICAL_EVERY_TICKS: "30"
+    depends_on: [telemetry-service]
+    restart: unless-stopped
+
+  orchestrator-service:               # Partie A - orchestration
+    build: { context: ., dockerfile: orchestrator-service/Dockerfile }
+    environment:
+      EUREKA_URL: http://discovery-service:8761/eureka
+      SERVICES_SOAP_URL: http://soap-service:8081/ws/dossier
+      SERVICES_REST_URL: http://rest-service:8082
+      SERVICES_GRAPHQL_URL: http://graphql-service:8083/graphql
+      GRPC_TELEMETRY_HOST: telemetry-service
+    ports: ["8084:8084"]
+    depends_on: [discovery-service, soap-service, rest-service, graphql-service, telemetry-service]
+    restart: on-failure
+
+  api-gateway:                        # Partie B - point d'entree unique
+    build: { context: ., dockerfile: api-gateway/Dockerfile }
+    environment:
+      EUREKA_URL: http://discovery-service:8761/eureka
+      SOAP_SERVICE_URL: http://soap-service:8081
+    ports: ["8888:8888"]
+    depends_on: [discovery-service]
+    restart: on-failure
+
+  client-web:                         # client web unique (via la Gateway)
+    build: { context: ./client-web }
+    ports: ["4200:80"]
+    depends_on: [api-gateway]
